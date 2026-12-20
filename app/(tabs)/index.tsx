@@ -316,6 +316,19 @@ export default function DashboardScreen() {
       ],
     },
     {
+      label: "Marketing",
+      tiles: [
+        {
+          id: "social-media",
+          title: "Social Media",
+          subtitle: "Beiträge planen & posten",
+          icon: "megaphone.fill",
+          color: "#C19A6B",
+          route: "/social-media",
+        },
+      ],
+    },
+    {
       label: "Finanzen",
       tiles: [
         {

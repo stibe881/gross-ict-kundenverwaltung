@@ -518,3 +518,8 @@ entrypoint = "./functions/send-welcome/index.ts"
 [functions.cross-sell]
 verify_jwt = true
 entrypoint = "./functions/cross-sell/index.ts"
+
+[functions.social-callback]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/social-callback/index.ts"

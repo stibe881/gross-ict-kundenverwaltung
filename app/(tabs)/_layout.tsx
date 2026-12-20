@@ -218,6 +218,7 @@ export default function TabLayout() {
       <Tabs.Screen name="ict-referenzen" options={{ href: null, title: "ICT-Referenzen" }} />
       <Tabs.Screen name="website-partner" options={{ href: null, title: "Partner" }} />
       <Tabs.Screen name="akquise-kampagnen" options={{ href: null, title: "Kampagnen" }} />
+      <Tabs.Screen name="social-media" options={{ href: null, title: "Social Media" }} />
       <Tabs.Screen name="einsatzplan" options={{ href: null, title: "Einsatzplan" }} />
       <Tabs.Screen name="activity-log" options={{ href: null, title: "Aktivitäten & Papierkorb" }} />
       <Tabs.Screen name="users" options={{ href: null, title: "Mitarbeitende" }} />

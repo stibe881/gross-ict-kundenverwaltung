@@ -20,7 +20,10 @@ function antwort(status: number, fehler: string): Response {
 const ERLAUBTE_ROLLEN = ["admin", "administration", "akquise"];
 
 /** Gibt eine Fehlerantwort zurück, wenn der Aufrufer nicht berechtigt ist; sonst null. */
-export async function pruefeMitarbeiter(req: Request): Promise<{ fehler: Response | null; userId?: string }> {
+export async function pruefeMitarbeiter(
+  req: Request,
+  erlaubteRollen: string[] = ERLAUBTE_ROLLEN,
+): Promise<{ fehler: Response | null; userId?: string }> {
   const authHeader = req.headers.get("Authorization");
   if (!authHeader) return { fehler: antwort(401, "Anmeldung erforderlich.") };
 
@@ -46,8 +49,8 @@ export async function pruefeMitarbeiter(req: Request): Promise<{ fehler: Respons
 
   const { data: profil } = await admin.from("users").select("roles, is_active").eq("id", u.user.id).maybeSingle();
   const rollen: string[] = profil?.roles ?? [];
-  if (!profil || profil.is_active === false || !rollen.some((r) => ERLAUBTE_ROLLEN.includes(r))) {
-    return { fehler: antwort(403, "Keine Berechtigung für Akquise-Funktionen.") };
+  if (!profil || profil.is_active === false || !rollen.some((r) => erlaubteRollen.includes(r))) {
+    return { fehler: antwort(403, "Keine Berechtigung für diese Funktion.") };
   }
   return { fehler: null, userId: u.user.id };
 }

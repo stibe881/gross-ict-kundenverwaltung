@@ -2599,7 +2599,7 @@ export const ROLE_DEFINITIONS = [
 // Role → allowed dashboard tile IDs
 export const ROLE_TILE_ACCESS: Record<string, string[]> = {
     admin: [], // empty = everything
-    administration: ["customers", "leads", "quotes", "contracts"],
+    administration: ["customers", "leads", "quotes", "contracts", "social-media"],
     akquise: ["leads", "quotes"],
     finanzen: ["accounting", "tap-to-pay"],
     technik: ["tickets", "knowledge-base", "projects", "contracts", "links", "tasks", "uberwachung"],

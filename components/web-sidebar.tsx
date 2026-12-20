@@ -95,6 +95,12 @@ export function WebSidebar() {
                 { route: "/knowledge-base", label: "Wissensdatenbank", icon: "book.fill" },
             ],
         },
+        ...(showCustomers
+            ? [{
+                label: "Marketing",
+                items: [{ route: "/social-media", label: "Social Media", icon: "megaphone.fill" }],
+            }]
+            : []),
         ...(showAccounting
             ? [{
                 label: "Finanzen",
