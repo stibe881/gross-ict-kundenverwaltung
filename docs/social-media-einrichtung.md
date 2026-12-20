@@ -19,7 +19,8 @@ umgehen. Der Aufwand ist einmalig.
    ```
    npx supabase functions deploy social-api social-callback social-scheduler
    ```
-   (`social-callback` ist öffentlich, das steht in `supabase/config.toml`.)
+   (`social-callback` und `social-scheduler` laufen ohne JWT-Prüfung der Plattform, das steht in `supabase/config.toml`;
+   der Zeitplaner prüft den Service-Role-Key selbst.)
 3. Zeitplaner einrichten (SQL Editor, einmalig; den Service-Role-Key aus *Project Settings → API* einsetzen):
    ```sql
    create extension if not exists pg_cron;

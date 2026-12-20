@@ -523,3 +523,9 @@ entrypoint = "./functions/cross-sell/index.ts"
 enabled = true
 verify_jwt = false
 entrypoint = "./functions/social-callback/index.ts"
+
+# Prüft den Service-Role-Key selbst (Zeitplaner per pg_cron)
+[functions.social-scheduler]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/social-scheduler/index.ts"
