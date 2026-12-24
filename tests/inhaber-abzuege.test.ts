@@ -39,18 +39,18 @@ describe("berechneInhaberAbzuege", () => {
   it("rechnet AHV, Verwaltung und FAK vom Gewinn vor Sozialabgaben", () => {
     expect(r.ahvSatzProzent).toBe(5.494);
     expect(r.ahvIvEo).toBeCloseTo(968.88, 2);
-    expect(r.verwaltungskosten).toBeCloseTo(48.44, 2);
-    expect(r.fak).toBeCloseTo(246.89, 2);
-    expect(r.sozialabgaben).toBeCloseTo(1264.22, 2);
+    expect(r.verwaltungskosten).toBeCloseTo(19.38, 2);
+    expect(r.fak).toBeCloseTo(238.08, 2);
+    expect(r.sozialabgaben).toBeCloseTo(1226.34, 2);
   });
 
   it("rechnet eine Akonto-Rückerstattung nicht in den Reingewinn ein", () => {
     expect(r.sozialabgabenOffen).toBe(0);
-    expect(r.rueckerstattung).toBeCloseTo(2834.38, 2);
-    expect(r.steuerbaresEinkommen).toBeCloseTo(16371.09, 2);
-    expect(r.steuer).toBeCloseTo(2455.66, 2);
+    expect(r.rueckerstattung).toBeCloseTo(2872.26, 2);
+    expect(r.steuerbaresEinkommen).toBeCloseTo(16408.97, 2);
+    expect(r.steuer).toBeCloseTo(2461.35, 2);
     expect(r.totalNochZuBezahlen).toBeCloseTo(r.steuer, 6);
-    expect(r.reingewinn).toBeCloseTo(13440.81 - 2455.66, 2);
+    expect(r.reingewinn).toBeCloseTo(13440.81 - 2461.35, 2);
   });
 
   it("zieht offene Sozialabgaben ab, wenn das Akonto nicht reicht", () => {

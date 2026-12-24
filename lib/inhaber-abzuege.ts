@@ -3,6 +3,11 @@
  * AHV/IV/EO nach sinkender Beitragsskala, FAK und Einkommenssteuer.
  *
  * Reine Rechenlogik ohne UI, damit sie getestet werden kann.
+ *
+ * Rumpfjahr (Geschäftsaufnahme unter dem Jahr): Das Einkommen wird für die Beitragsstufe
+ * NICHT auf ein Jahr hochgerechnet (WSN Rz 1136, Stand 1.1.2025). Es gilt die Stufe des
+ * tatsächlich erzielten Einkommens. Der Zinsabzug auf dem Eigenkapital (Rz 1176) ist nicht
+ * berücksichtigt.
  */
 
 /**
@@ -37,14 +42,16 @@ export const AHV_MINDESTBEITRAG = 530;
 export const AHV_UNTERE_GRENZE = 10100;
 
 /**
- * Verwaltungskostenbeitrag der Ausgleichskasse: höchstens 5 % der Beiträge
- * (Merkblatt 2.02). Der genaue Satz der Ausgleichskasse Luzern ist nicht
- * hinterlegt, daher gilt der Höchstwert.
+ * Verwaltungskostenbeitrag der Ausgleichskasse Luzern (WAS) für Selbständigerwerbende:
+ * 2.00 % der massgebenden Versicherungsbeiträge (was-luzern.ch, «WAS ändert sich ab 2026?»).
  */
-export const AHV_VERWALTUNGSKOSTEN = 0.05;
+export const AHV_VERWALTUNGSKOSTEN = 0.02;
 
-/** FAK Luzern, in % des Einkommens (Annahme des Inhabers, nicht amtlich geprüft). */
-export const FAK_SATZ = 0.014;
+/**
+ * FAK Luzern (Familienzulagen), in % des AHV-pflichtigen Einkommens. Gilt für Selbständige
+ * gleich wie für Arbeitnehmende; 1.35 % laut was-luzern.ch (Lohnbeiträge / Versicherungsunterstellung).
+ */
+export const FAK_SATZ = 0.0135;
 
 /** Pauschale für die Einkommenssteuer auf dem steuerbaren Einkommen. */
 export const STEUER_SATZ = 0.15;

@@ -27,7 +27,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Data from "@/lib/data";
 import { ImageViewerModal } from "@/components/image-viewer-modal";
 import { formatCurrency, formatDate, getInvoiceTotal, istVollBezahlt } from "@/lib/format";
-import { berechneInhaberAbzuege } from "@/lib/inhaber-abzuege";
+import { berechneInhaberAbzuege, FAK_SATZ, AHV_VERWALTUNGSKOSTEN } from "@/lib/inhaber-abzuege";
 import { router as expoRouter } from "expo-router";
 import { showConfirm, showAlert } from "@/lib/alert";
 import { showToast } from "@/components/toast-provider";
@@ -758,7 +758,7 @@ export default function AccountingScreen() {
             </View>
             <View className="flex-row justify-between">
               <Text className="text-xs ml-3" style={{ color: "#6b7280", fontStyle: "italic" }}>
-                ℹ︎ Geschuldet {formatCurrency(inhaber.sozialabgaben)} (AHV/IV/EO {inhaber.ahvSatzProzent > 0 ? `${inhaber.ahvSatzProzent.toFixed(3)} %` : "Mindestbeitrag"} {formatCurrency(inhaber.ahvIvEo)}, Verwaltung {formatCurrency(inhaber.verwaltungskosten)}, FAK 1.4 % {formatCurrency(inhaber.fak)}), per Akonto bezahlt {formatCurrency(inhaber.bezahltAkonto)}
+                ℹ︎ Geschuldet {formatCurrency(inhaber.sozialabgaben)} (AHV/IV/EO {inhaber.ahvSatzProzent > 0 ? `${inhaber.ahvSatzProzent.toFixed(3)} %` : "Mindestbeitrag"} {formatCurrency(inhaber.ahvIvEo)}, Verwaltung {(AHV_VERWALTUNGSKOSTEN * 100).toFixed(0)} % {formatCurrency(inhaber.verwaltungskosten)}, FAK {(FAK_SATZ * 100).toFixed(2)} % {formatCurrency(inhaber.fak)}), per Akonto bezahlt {formatCurrency(inhaber.bezahltAkonto)}
               </Text>
             </View>
             <View className="flex-row justify-between mt-1">
@@ -1714,7 +1714,7 @@ export default function AccountingScreen() {
                 </Text>
               </View>
               <Text className="text-xs text-muted py-1" style={{ fontStyle: "italic" }}>
-                AHV/IV/EO {inhaberJahr.ahvSatzProzent > 0 ? `${inhaberJahr.ahvSatzProzent.toFixed(3)} %` : "Mindestbeitrag"} (sinkende Skala) + Verwaltungskosten + FAK 1.4 %. Davon per Akonto bezahlt: {formatCurrency(inhaberJahr.bezahltAkonto)}.
+                AHV/IV/EO {inhaberJahr.ahvSatzProzent > 0 ? `${inhaberJahr.ahvSatzProzent.toFixed(3)} %` : "Mindestbeitrag"} (sinkende Skala) + Verwaltungskosten {(AHV_VERWALTUNGSKOSTEN * 100).toFixed(0)} % + FAK {(FAK_SATZ * 100).toFixed(2)} %. Davon per Akonto bezahlt: {formatCurrency(inhaberJahr.bezahltAkonto)}.
               </Text>
               <View className="flex-row justify-between py-2 border-b border-border">
                 <Text className="text-sm text-foreground">
