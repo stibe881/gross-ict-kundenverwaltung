@@ -27,6 +27,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Data from "@/lib/data";
 import { ImageViewerModal } from "@/components/image-viewer-modal";
 import { formatCurrency, formatDate, getInvoiceTotal, istVollBezahlt } from "@/lib/format";
+import { berechneInhaberAbzuege } from "@/lib/inhaber-abzuege";
 import { router as expoRouter } from "expo-router";
 import { showConfirm, showAlert } from "@/lib/alert";
 import { showToast } from "@/components/toast-provider";
@@ -435,25 +436,14 @@ export default function AccountingScreen() {
   // Sozialabgaben – sonst hängt das Ergebnis davon ab, wie viel Akonto schon bezahlt ist.
   const grossNetIncomeBeforeSS = grossNetIncome + paidSocialSecurity;
 
-  // (10.6% ≈ 10% Selbständigen-Satz AHV/IV/EO + Verwaltungskosten der Ausgleichskasse)
-  const ownerAhvIvEoTotal = grossNetIncomeBeforeSS > 0 ? grossNetIncomeBeforeSS * 0.106 : 0;
-  const ownerFak = grossNetIncomeBeforeSS > 0 ? grossNetIncomeBeforeSS * 0.014 : 0;
-  const ownerSozialabgaben = ownerAhvIvEoTotal + ownerFak;
-  // Akonto ist AHV + FAK zusammen, also auch mit AHV + FAK vergleichen:
-  // positiv = noch zu zahlen, negativ = zu viel bezahlt (Rückerstattung)
-  const sozialabgabenSaldo = ownerSozialabgaben - paidSocialSecurity;
-  const sozialabgabenRueckerstattung = Math.max(0, -sozialabgabenSaldo);
-
-  // Steuerbares Einkommen ≈ Gewinn vor Sozialabgaben abzüglich der Sozialabgaben des Jahres
-  const taxableIncome = Math.max(0, grossNetIncomeBeforeSS - ownerSozialabgaben);
-  const ownerEinkommenssteuer = taxableIncome * 0.15;
-
-  // Abzüge des Jahres (ohne Rücksicht darauf, was schon per Akonto bezahlt ist)
-  const ownerTotalAbzuege = ownerSozialabgaben + ownerEinkommenssteuer;
-
-  // Reingewinn = Gewinn vor Sozialabgaben minus Abzüge des Jahres.
-  // Ein Akonto-Überschuss ist damit automatisch als Rückforderung eingerechnet.
-  const netIncome = grossNetIncomeBeforeSS - ownerTotalAbzuege;
+  // Reingewinn = Gewinn auf dem Konto minus das, was noch zu bezahlen ist
+  // (offene Sozialabgaben + Steuer). Siehe lib/inhaber-abzuege.ts.
+  const inhaber = berechneInhaberAbzuege({
+    gewinnVorSozialabgaben: grossNetIncomeBeforeSS,
+    bezahltAkonto: paidSocialSecurity,
+    gewinnKonto: profit,
+  });
+  const netIncome = inhaber.reingewinn;
 
   // Umsatz-Schwelle MwSt (CHF 100'000)
   const MWST_THRESHOLD = 100000;
@@ -754,43 +744,40 @@ export default function AccountingScreen() {
           {formatCurrency(netIncome)}
         </Text>
         <Text className="text-xs text-muted mt-2 mb-3">
-          Einnahmen abzgl. abzugsfähiger Ausgaben & Sozialabgaben/Steuern
+          Gewinn auf dem Konto abzgl. Sozialabgaben und Steuern, die noch zu bezahlen sind
         </Text>
         {grossNetIncomeBeforeSS > 0 && (
           <View className="border-t border-border pt-3 gap-1">
             <View className="flex-row justify-between">
-              <Text className="text-xs text-muted">Gewinn vor Sozialabgaben</Text>
-              <Text className="text-xs text-foreground font-semibold">{formatCurrency(grossNetIncomeBeforeSS)}</Text>
+              <Text className="text-xs text-muted">Gewinn / Verlust (auf dem Konto)</Text>
+              <Text className="text-xs text-foreground font-semibold">{formatCurrency(profit)}</Text>
             </View>
-            {paidSocialSecurity > 0 && (
-              <View className="flex-row justify-between">
-                <Text className="text-xs ml-3" style={{ color: "#6b7280", fontStyle: "italic" }}>
-                  ℹ︎ Gewinn nach Ausgaben {formatCurrency(grossNetIncome)} + bezahlte Akonto-Rechnungen {formatCurrency(paidSocialSecurity)}
-                </Text>
-              </View>
-            )}
             <View className="flex-row justify-between mt-1">
-              <Text className="text-xs text-muted">↳ AHV/IV/EO (10.6%)</Text>
-              <Text className="text-xs text-error">-{formatCurrency(ownerAhvIvEoTotal)}</Text>
+              <Text className="text-xs text-muted">↳ AHV/IV/EO + FAK noch zu bezahlen</Text>
+              <Text className="text-xs text-error">-{formatCurrency(inhaber.sozialabgabenOffen)}</Text>
             </View>
             <View className="flex-row justify-between">
-              <Text className="text-xs text-muted">↳ FAK Luzern (1.4%)</Text>
-              <Text className="text-xs text-error">-{formatCurrency(ownerFak)}</Text>
+              <Text className="text-xs ml-3" style={{ color: "#6b7280", fontStyle: "italic" }}>
+                ℹ︎ Geschuldet {formatCurrency(inhaber.sozialabgaben)} (AHV/IV/EO {inhaber.ahvSatzProzent > 0 ? `${inhaber.ahvSatzProzent.toFixed(3)} %` : "Mindestbeitrag"} {formatCurrency(inhaber.ahvIvEo)}, Verwaltung {formatCurrency(inhaber.verwaltungskosten)}, FAK 1.4 % {formatCurrency(inhaber.fak)}), per Akonto bezahlt {formatCurrency(inhaber.bezahltAkonto)}
+              </Text>
             </View>
-            <View className="flex-row justify-between">
+            <View className="flex-row justify-between mt-1">
               <Text className="text-xs text-muted">↳ Einkommenssteuer (ca. 15%)</Text>
-              <Text className="text-xs text-error">-{formatCurrency(ownerEinkommenssteuer)}</Text>
+              <Text className="text-xs text-error">-{formatCurrency(inhaber.steuer)}</Text>
+            </View>
+            <View className="flex-row justify-between">
+              <Text className="text-xs ml-3" style={{ color: "#6b7280", fontStyle: "italic" }}>
+                ℹ︎ auf steuerbarem Einkommen von {formatCurrency(inhaber.steuerbaresEinkommen)}
+              </Text>
             </View>
             <View className="flex-row justify-between border-t border-border pt-1 mt-1">
-              <Text className="text-xs text-muted font-semibold">Total Abzüge</Text>
-              <Text className="text-xs text-error font-semibold">-{formatCurrency(ownerTotalAbzuege)}</Text>
+              <Text className="text-xs text-muted font-semibold">Total noch zu bezahlen</Text>
+              <Text className="text-xs text-error font-semibold">-{formatCurrency(inhaber.totalNochZuBezahlen)}</Text>
             </View>
-            {paidSocialSecurity > 0 && (
+            {inhaber.rueckerstattung > 0 && (
               <View className="flex-row justify-between mt-2">
                 <Text className="text-xs ml-3" style={{ color: "#6b7280", fontStyle: "italic" }}>
-                  {sozialabgabenSaldo > 0
-                    ? `ℹ︎ Bei der Ausgleichskasse noch offen: ca. ${formatCurrency(sozialabgabenSaldo)}`
-                    : `ℹ︎ Akonto ${formatCurrency(paidSocialSecurity)} bezahlt, geschuldet ${formatCurrency(ownerSozialabgaben)}: ca. ${formatCurrency(sozialabgabenRueckerstattung)} kommen zurück (Schätzung, noch nicht auf dem Konto)`}
+                  ℹ︎ Das Akonto ist höher als die Sozialabgaben: ca. {formatCurrency(inhaber.rueckerstattung)} kommen mit der Schlussabrechnung der Ausgleichskasse zurück. Das ist hier nicht eingerechnet, weil es noch nicht auf dem Konto ist.
                 </Text>
               </View>
             )}
@@ -1541,6 +1528,13 @@ export default function AccountingScreen() {
 
     const anBeitrageUndQuellensteuer = salaryExpense * 0.15; // ca 15% Einbehaltene Quellensteuer & AN-Beiträge
 
+    // Gleiche Rechnung wie in der Übersicht: Akonto-Rechnungen stecken im Sachaufwand
+    const inhaberJahr = berechneInhaberAbzuege({
+      gewinnVorSozialabgaben: trueProfit + paidSocialSecurity,
+      bezahltAkonto: paidSocialSecurity,
+      gewinnKonto: trueProfit,
+    });
+
     const summaryText = [
       `JAHRESABSCHLUSS ${selectedYear}`,
       `Gross ICT — Einzelfirma, Kanton Luzern`,
@@ -1713,34 +1707,29 @@ export default function AccountingScreen() {
 
               <View className="flex-row justify-between py-2 border-b border-border">
                 <Text className="text-sm text-foreground">
-                  AHV/IV/EO Inhaber (10.6%)
+                  AHV/IV/EO + FAK Inhaber (Jahr)
                 </Text>
                 <Text className="text-sm text-error">
-                  {formatCurrency(trueProfit * 0.106)}
+                  {formatCurrency(inhaberJahr.sozialabgaben)}
                 </Text>
               </View>
-              <View className="flex-row justify-between py-2 border-b border-border">
-                <Text className="text-sm text-foreground">
-                  FAK Luzern Inhaber (1.4%)
-                </Text>
-                <Text className="text-sm text-error">
-                  {formatCurrency(trueProfit * 0.014)}
-                </Text>
-              </View>
+              <Text className="text-xs text-muted py-1" style={{ fontStyle: "italic" }}>
+                AHV/IV/EO {inhaberJahr.ahvSatzProzent > 0 ? `${inhaberJahr.ahvSatzProzent.toFixed(3)} %` : "Mindestbeitrag"} (sinkende Skala) + Verwaltungskosten + FAK 1.4 %. Davon per Akonto bezahlt: {formatCurrency(inhaberJahr.bezahltAkonto)}.
+              </Text>
               <View className="flex-row justify-between py-2 border-b border-border">
                 <Text className="text-sm text-foreground">
                   Einkommenssteuer (ca. 15%)
                 </Text>
                 <Text className="text-sm text-error">
-                  {formatCurrency(trueProfit * 0.15)}
+                  {formatCurrency(inhaberJahr.steuer)}
                 </Text>
               </View>
               <View className="flex-row justify-between py-2 border-b border-border">
                 <Text className="text-sm font-semibold text-foreground">
-                  Total Abzüge Inhaber (ca. 27%)
+                  Noch zu bezahlen (Sozialabgaben-Rest + Steuer)
                 </Text>
                 <Text className="text-sm font-semibold text-error">
-                  {formatCurrency(trueProfit * 0.27)}
+                  {formatCurrency(inhaberJahr.totalNochZuBezahlen)}
                 </Text>
               </View>
               <View
@@ -1755,9 +1744,14 @@ export default function AccountingScreen() {
                   Nettoeinkommen Inhaber (ca.)
                 </Text>
                 <Text className="text-base font-bold text-success">
-                  {formatCurrency(trueProfit * 0.73)}
+                  {formatCurrency(inhaberJahr.reingewinn)}
                 </Text>
               </View>
+              {inhaberJahr.rueckerstattung > 0 && (
+                <Text className="text-xs text-muted py-1" style={{ fontStyle: "italic" }}>
+                  Akonto zu hoch: ca. {formatCurrency(inhaberJahr.rueckerstattung)} kommen mit der Schlussabrechnung zurück (nicht eingerechnet).
+                </Text>
+              )}
             </>
           )}
         </View>
