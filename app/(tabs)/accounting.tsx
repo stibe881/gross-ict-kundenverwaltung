@@ -429,31 +429,31 @@ export default function AccountingScreen() {
     .filter((e: any) => e.category === "social_security" && e.is_deductible && (e.amount || 0) > 0)
     .reduce((s: number, e: any) => s + (e.amount || 0), 0);
     
-  // Für die Berechnung der pauschalen Abzüge schlagen wir die bereits bezahlten Beträge wieder auf, 
-  // da die Abzüge sich auf den Gewinn VOR Sozialversicherungsaufwand beziehen.
+  // Die Akonto-Rechnungen der Ausgleichskasse (AHV/IV/EO + FAK + Familienzulage)
+  // stecken schon in den Ausgaben. Für die Jahresrechnung nehmen wir sie wieder
+  // heraus und rechnen die Sozialabgaben des Jahres einmal sauber vom Gewinn VOR
+  // Sozialabgaben – sonst hängt das Ergebnis davon ab, wie viel Akonto schon bezahlt ist.
   const grossNetIncomeBeforeSS = grossNetIncome + paidSocialSecurity;
-  
-  // AHV-Gesamtschuld berechnen auf Gewinn VOR AHV-Akonto
+
   // (10.6% ≈ 10% Selbständigen-Satz AHV/IV/EO + Verwaltungskosten der Ausgleichskasse)
   const ownerAhvIvEoTotal = grossNetIncomeBeforeSS > 0 ? grossNetIncomeBeforeSS * 0.106 : 0;
-  // Netto-AHV-Effekt: positiv = noch geschuldet, negativ = Überzahlung (Rückerstattung)
-  const ahvNetEffect = ownerAhvIvEoTotal - paidSocialSecurity;
-  const ownerAhvIvEoRemaining = Math.max(0, ahvNetEffect);
-  const ahvOverpayment = Math.max(0, -ahvNetEffect); // Zu viel bezahlt → kommt zurück
-
-  // FAK wird wie die AHV auf dem Einkommen VOR Sozialversicherungsaufwand
-  // berechnet – sonst hängt die Schätzung davon ab, wie viel Akonto schon bezahlt ist
   const ownerFak = grossNetIncomeBeforeSS > 0 ? grossNetIncomeBeforeSS * 0.014 : 0;
-  // Steuerbares Einkommen ≈ Gewinn vor Sozialabgaben abzüglich gesamter AHV und FAK
-  // (beide sind abzugsfähig – unabhängig davon, ob schon per Akonto bezahlt)
-  const taxableIncome = Math.max(0, grossNetIncomeBeforeSS - ownerAhvIvEoTotal - ownerFak);
+  const ownerSozialabgaben = ownerAhvIvEoTotal + ownerFak;
+  // Akonto ist AHV + FAK zusammen, also auch mit AHV + FAK vergleichen:
+  // positiv = noch zu zahlen, negativ = zu viel bezahlt (Rückerstattung)
+  const sozialabgabenSaldo = ownerSozialabgaben - paidSocialSecurity;
+  const sozialabgabenRueckerstattung = Math.max(0, -sozialabgabenSaldo);
+
+  // Steuerbares Einkommen ≈ Gewinn vor Sozialabgaben abzüglich der Sozialabgaben des Jahres
+  const taxableIncome = Math.max(0, grossNetIncomeBeforeSS - ownerSozialabgaben);
   const ownerEinkommenssteuer = taxableIncome * 0.15;
-  
-  // Gesamtabzüge = noch ausstehende AHV + FAK + Steuern
-  const ownerTotalAbzuege = ownerAhvIvEoRemaining + ownerFak + ownerEinkommenssteuer;
-  
-  // netIncome = Gewinn nach Ausgaben minus noch ausstehende Abzüge + eventuelle AHV-Überzahlung
-  const netIncome = grossNetIncome - ownerTotalAbzuege + ahvOverpayment;
+
+  // Abzüge des Jahres (ohne Rücksicht darauf, was schon per Akonto bezahlt ist)
+  const ownerTotalAbzuege = ownerSozialabgaben + ownerEinkommenssteuer;
+
+  // Reingewinn = Gewinn vor Sozialabgaben minus Abzüge des Jahres.
+  // Ein Akonto-Überschuss ist damit automatisch als Rückforderung eingerechnet.
+  const netIncome = grossNetIncomeBeforeSS - ownerTotalAbzuege;
 
   // Umsatz-Schwelle MwSt (CHF 100'000)
   const MWST_THRESHOLD = 100000;
@@ -756,30 +756,24 @@ export default function AccountingScreen() {
         <Text className="text-xs text-muted mt-2 mb-3">
           Einnahmen abzgl. abzugsfähiger Ausgaben & Sozialabgaben/Steuern
         </Text>
-        {grossNetIncome > 0 && (
+        {grossNetIncomeBeforeSS > 0 && (
           <View className="border-t border-border pt-3 gap-1">
             <View className="flex-row justify-between">
-              <Text className="text-xs text-muted">Gewinn vor Abzügen</Text>
-              <Text className="text-xs text-foreground font-semibold">{formatCurrency(grossNetIncome)}</Text>
-            </View>
-            <View className="flex-row justify-between mt-1">
-              <Text className="text-xs text-muted">↳ AHV/IV/EO (noch ausstehend)</Text>
-              <Text className="text-xs text-error">-{formatCurrency(ownerAhvIvEoRemaining)}</Text>
+              <Text className="text-xs text-muted">Gewinn vor Sozialabgaben</Text>
+              <Text className="text-xs text-foreground font-semibold">{formatCurrency(grossNetIncomeBeforeSS)}</Text>
             </View>
             {paidSocialSecurity > 0 && (
               <View className="flex-row justify-between">
                 <Text className="text-xs ml-3" style={{ color: "#6b7280", fontStyle: "italic" }}>
-                  ℹ︎ Gesamtschuld {formatCurrency(ownerAhvIvEoTotal)}, {formatCurrency(paidSocialSecurity)} per Akonto bezahlt
+                  ℹ︎ Gewinn nach Ausgaben {formatCurrency(grossNetIncome)} + bezahlte Akonto-Rechnungen {formatCurrency(paidSocialSecurity)}
                 </Text>
               </View>
             )}
-            {ahvOverpayment > 0 && (
-              <View className="flex-row justify-between mt-1">
-                <Text className="text-xs text-muted">↳ AHV-Überzahlung (Rückerstattung)</Text>
-                <Text className="text-xs text-success">+{formatCurrency(ahvOverpayment)}</Text>
-              </View>
-            )}
             <View className="flex-row justify-between mt-1">
+              <Text className="text-xs text-muted">↳ AHV/IV/EO (10.6%)</Text>
+              <Text className="text-xs text-error">-{formatCurrency(ownerAhvIvEoTotal)}</Text>
+            </View>
+            <View className="flex-row justify-between">
               <Text className="text-xs text-muted">↳ FAK Luzern (1.4%)</Text>
               <Text className="text-xs text-error">-{formatCurrency(ownerFak)}</Text>
             </View>
@@ -791,6 +785,15 @@ export default function AccountingScreen() {
               <Text className="text-xs text-muted font-semibold">Total Abzüge</Text>
               <Text className="text-xs text-error font-semibold">-{formatCurrency(ownerTotalAbzuege)}</Text>
             </View>
+            {paidSocialSecurity > 0 && (
+              <View className="flex-row justify-between mt-2">
+                <Text className="text-xs ml-3" style={{ color: "#6b7280", fontStyle: "italic" }}>
+                  {sozialabgabenSaldo > 0
+                    ? `ℹ︎ Bei der Ausgleichskasse noch offen: ca. ${formatCurrency(sozialabgabenSaldo)}`
+                    : `ℹ︎ Akonto ${formatCurrency(paidSocialSecurity)} bezahlt, geschuldet ${formatCurrency(ownerSozialabgaben)}: ca. ${formatCurrency(sozialabgabenRueckerstattung)} kommen zurück (Schätzung, noch nicht auf dem Konto)`}
+                </Text>
+              </View>
+            )}
           </View>
         )}
       </View>
